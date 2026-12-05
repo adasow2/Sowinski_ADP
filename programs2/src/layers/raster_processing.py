@@ -6,6 +6,7 @@ import rasterio as rio
 from rasterio.crs import CRS
 from rasterio.enums import Resampling
 from rasterio.warp import array_bounds, calculate_default_transform, reproject
+from scipy.ndimage import median_filter
 
 if TYPE_CHECKING:
     from src.layers.raster import RasterLayer
@@ -116,4 +117,71 @@ class RasterFunctions:
             array=repr_arr,
             profile=dest_profile,
             epsg=new_epsg,
+        )
+
+    def classify_rgb(self):
+        from src.layers.raster import RasterLayer, state
+
+        rgb = self.array
+        if rgb.ndim != 3 or rgb.shape[-1] < 3:
+            raise ValueError(
+                "Klasyfikacja RGB wymaga rastra z co najmniej 3 kanałami."
+            )
+
+        # Klasa = indeks kanału o największej wartości (1-based).
+        classified = np.argmax(rgb[..., :3], axis=-1).astype(np.uint8) + 1
+        # Utrzymujemy konwencję (wysokość, szerokość, kanały) -> (H, W, 1).
+        classified = classified[..., np.newaxis]
+
+        profile = self.profile.copy()
+        profile.update(
+            dtype="uint8",
+            count=1,
+            height=classified.shape[0],
+            width=classified.shape[1],
+        )
+
+        return RasterLayer(
+            id=state.layer_id,
+            name=self.name + "_classified",
+            array=classified,
+            profile=profile,
+            epsg=self.epsg,
+        )
+
+    def dem_median_filter(self):
+        from src.layers.raster import RasterLayer, state
+        dem = self.array.copy()
+        profile = self.profile.copy()
+
+        tresholds = [
+            dem.mean() + dem.std() / 2,
+            dem.mean() + 1.5 * dem.std(),
+        ]
+
+        window_map = np.zeros(dem.shape, dtype=np.uint8)
+        window_map[dem < tresholds[0]] = 45
+        window_map[(dem >= tresholds[0]) & (dem < tresholds[1])] = 30
+        window_map[(dem >= tresholds[1])] = 15
+
+        dem_15 = median_filter(dem, size = 15)
+        dem_30 = median_filter(dem, size = 30)
+        dem_45 = median_filter(dem, size = 45)
+
+        dem_smoothed = dem.copy()
+        dem_smoothed[window_map == 15] = dem_15[window_map == 15]
+        dem_smoothed[window_map == 30] = dem_30[window_map == 30]
+        dem_smoothed[window_map == 45] = dem_45[window_map == 45]
+
+        dem_smoothed = np.ma.array(
+            dem_smoothed,
+            mask=np.ma.getmaskarray(dem)
+        )
+
+        return RasterLayer(
+            array=dem_smoothed,
+            id=state.layer_id,
+            name=self.name + '_smoothed',
+            profile=profile,
+            epsg=self.epsg,
         )

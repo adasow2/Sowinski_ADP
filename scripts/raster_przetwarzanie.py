@@ -1,13 +1,13 @@
 # %%
-import rasterio as rio
-from rasterio.enums import Resampling
-import matplotlib.pyplot as plt
-import numpy as np
 from pathlib import Path
-from PIL import Image
-from rasterio.transform import from_bounds
 from typing import Any
 
+import matplotlib.pyplot as plt
+import numpy as np
+import rasterio as rio
+from PIL import Image
+from rasterio.enums import Resampling
+from rasterio.transform import from_bounds
 
 # %%
 '''
@@ -19,7 +19,7 @@ data_path = str(
     .cwd() / 'data/lab1'
 )
 
-with rio.open(data_path + '\\radom.png') as src:
+with rio.open(data_path + '/radom.png') as src:
     image = src.read()
     image = image[:3]
 

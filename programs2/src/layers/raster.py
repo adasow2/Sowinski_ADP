@@ -6,11 +6,12 @@ import pandas as pd
 import rasterio as rio
 from rasterio.crs import CRS
 from src.layers import state
-from src.layers.raster_functions import RasterFunctions, extract_epsg
+from src.layers.raster_plot import RasterPlot
+from src.layers.raster_processing import RasterFunctions, extract_epsg
 
 
 @dataclass
-class RasterLayer(RasterFunctions):
+class RasterLayer(RasterFunctions, RasterPlot):
     id: int
     name: str
     array: np.ndarray  # kształt (wysokość, szerokość, kanały)
@@ -20,12 +21,40 @@ class RasterLayer(RasterFunctions):
     def __post_init__(self):
         state.layers_dict[self.id] = self
         state.layer_id += 1
+        state.notify_observers()
 
         self.crs_label = f"EPSG:{self.epsg}" if self.epsg is not None else (
             self.profile["crs"].to_string() if self.profile.get("crs") else pd.NA
         )
 
+        self.info = {
+            'epsg': self.crs_label,
+            'wysokość': self.profile.get('height'),
+            "szerokość": self.profile.get('width'),
+            "typ danych": self.array.dtype
+        }
 
+        if self.array.shape[-1] == 1:
+            self.info['minimum'] = self.array.min()
+            self.info['maximum'] = self.array.max()
+            self.info['średnia'] = self.array.mean()
+            self.info['Q1'] = np.quantile(self.array, 0.25)
+            self.info['mediana'] = np.median(self.array)
+            self.info['Q3'] = np.quantile(self.array, 0.75)
+            self.info['odchylenie standardowe'] = np.std(self.array)
+
+            self.plot_info = {
+                'cmap': None,
+                'reverse': None,
+                'min': None,
+                'max': None,
+                'ticks': None
+            }
+        else:
+            self.plot_info = {
+                'low': None,
+                'high': None
+            }
     @staticmethod
     def read_raster(path: str | Path, name: str | None = None) -> "RasterLayer":
         path = Path(path)
@@ -33,16 +62,16 @@ class RasterLayer(RasterFunctions):
 
         with rio.open(path) as src:
             # rasterio zwraca (kanały, wysokość, szerokość)
-            raster_arr = src.read()
+            raster_arr = src.read(masked=True)
             raster_profile = src.profile.copy()
             epsg = extract_epsg(src.crs)
 
             # Jeśli udało się rozpoznać EPSG, ujednolicamy CRS w profilu
             if epsg is not None:
                 raster_profile["crs"] = CRS.from_epsg(epsg)
-
+        print(raster_arr.shape)
         raster_arr_hwc = np.moveaxis(raster_arr, 0, -1)
-
+        print(raster_arr_hwc.shape)
         raster = RasterLayer(
             id=state.layer_id,
             name=layer_name,
