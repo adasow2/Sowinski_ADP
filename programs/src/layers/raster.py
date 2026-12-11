@@ -35,13 +35,13 @@ class RasterLayer(RasterFunctions, RasterPlot):
         }
 
         if self.array.shape[-1] == 1:
-            self.info['minimum'] = self.array.min()
-            self.info['maximum'] = self.array.max()
-            self.info['średnia'] = self.array.mean()
-            self.info['Q1'] = np.quantile(self.array, 0.25)
-            self.info['mediana'] = np.median(self.array)
-            self.info['Q3'] = np.quantile(self.array, 0.75)
-            self.info['odchylenie standardowe'] = np.std(self.array)
+            self.info['minimum'] = np.round(self.array.min(), 2)
+            self.info['maximum'] = np.round(self.array.max(), 2)
+            self.info['średnia'] = np.round(self.array.mean(), 2)
+            self.info['Q1'] = np.round(np.quantile(self.array, 0.25),2)
+            self.info['mediana'] = np.round(np.median(self.array), 2)
+            self.info['Q3'] = np.round(np.quantile(self.array, 0.75), 2)
+            self.info['odchylenie standardowe'] = np.round(np.std(self.array), 2)
 
             self.plot_info = {
                 'cmap': None,
