@@ -51,7 +51,8 @@ class Toolbar(ttk.Frame):
             'menu': [
                 {'label': 'Transformacja', "command": self._handle_reproject},
                 {'label': 'Klasyfikacja RGB', "command": self._handle_classify_rgb},
-                {'label': 'Wygładzanie DEM', "command": self._handle_dem_median_filter}
+                {'label': 'Wygładzanie DEM', "command": self._handle_dem_median_filter},
+                {'label': 'Profil wysokościowy', "command": self._handle_draw_profile}
             ]
         },
 
@@ -181,16 +182,27 @@ class Toolbar(ttk.Frame):
       messagebox.showinfo("Zapisano", f"Zapisano warstwę do:\n{path}")
 
   def _handle_classify_rgb(self):
-      layer = self._selected_layer()
-      if not layer or not self._require_raster(layer):
-          return
-      self._after_new_layer(tf.classify_rgb(layer))
+    layer = self._selected_layer()
+    if not layer or not self._require_raster(layer):
+      return
+    self._after_new_layer(tf.classify_rgb(layer))
 
   def _handle_dem_median_filter(self):
-      layer = self._selected_layer()
-      if not layer or not self._require_raster(layer):
-          return
-      self._after_new_layer(tf.dem_median_filter(layer))
+    layer = self._selected_layer()
+    if not layer or not self._require_raster(layer):
+      return
+    self._after_new_layer(tf.dem_median_filter(layer))
+
+  def _handle_draw_profile(self):
+    layer = self._selected_layer()
+    if not layer or not self._require_raster(layer):
+      return
+    step = simpledialog.askfloat(
+        "Profil wysokościowy", "Krok pomiarowy [metry]:", parent=self, minvalue=0.1
+    )
+    if step is None:
+      return
+    tf.draw_profile(layer, step)
 
   def _handle_display(self):
     layer = self._selected_layer()

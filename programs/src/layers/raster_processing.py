@@ -1,6 +1,7 @@
 import re
 from typing import TYPE_CHECKING, Any, Optional
 
+import matplotlib.pyplot as plt
 import numpy as np
 import rasterio as rio
 from rasterio.crs import CRS
@@ -185,3 +186,41 @@ class RasterFunctions:
             profile=profile,
             epsg=self.epsg,
         )
+
+    def draw_profile(self, step: float = 10.0):
+        if self.array.shape[-1] != 1:
+            raise ValueError("Generowanie profilu wysokościowego dostępne tylko dla rastrow jednokanałowych (np. DEM).")
+
+        transform = self.profile.get('transform')
+        pixel_size = abs(transform.a)
+
+        step_cell = max(1, round(step / pixel_size))
+        h = self.array.shape[0]
+        w = self.array.shape[1]
+
+        arr_2d = self.array[:, :, 0]
+        # Handle masked arrays - fill masked values with NaN for plotting
+        if isinstance(arr_2d, np.ma.MaskedArray):
+            arr_2d = arr_2d.filled(np.nan)
+
+        idx_w = np.arange(0, w, step_cell)
+        line_horiz = arr_2d[h // 2, idx_w]
+        dist_horiz_m = idx_w * pixel_size
+
+        idx_h = np.arange(0, h, step_cell)
+        line_vert = arr_2d[idx_h, w // 2]
+        dist_vert_m = idx_h * pixel_size
+
+        fig, ax = plt.subplots(figsize=(9, 4.8))
+
+        ax.plot(dist_horiz_m, line_horiz, label="Profil poziomy (środek wysokości)", linewidth=1.8)
+        ax.plot(dist_vert_m, line_vert, label="Profil pionowy (środek szerokości)", linewidth=1.8, linestyle="--")
+
+        ax.set_title("Profile wysokościowe DEM (przez środek rastra)")
+        ax.set_xlabel("Odległość wzdłuż profilu [m]")
+        ax.set_ylabel("Wysokość [m n.p.m.]")
+        ax.grid(True, linestyle=":", alpha=0.6)
+        ax.legend()
+
+        plt.tight_layout()
+        plt.show()

@@ -100,3 +100,13 @@ class ToolbarFunctions:
             )
             return None
         return layer.dem_median_filter()
+
+    @staticmethod
+    def draw_profile(layer, step: float = 10.0):
+        if layer.array.shape[-1] != 1:
+            messagebox.showerror(
+                title="Błąd",
+                message="Generowanie profilu wysokościowego dostępne tylko dla rastrow jednokanałowych (np. DEM)."
+            )
+            return None
+        return layer.draw_profile(step)
