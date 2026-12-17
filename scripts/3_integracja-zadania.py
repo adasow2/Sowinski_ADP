@@ -171,4 +171,54 @@ gminy_clip = gpd.clip(gminy, bounds)
 gminy_clip['area'] = (gminy_clip.geometry.area / 1e6).round(2)
 
 # %%
-dem.min()
+ranges = [
+    [140, 150],
+    [150, 160],
+    [160, 170],
+    [170, 180]
+]
+
+names = list(gminy_clip['JPT_NAZWA_'])
+
+range_vals = {}
+
+for name in names:
+    for r in ranges:
+        key = f"{name}_{r[0]}-{r[1]}"
+        range_vals[key] = 0
+
+# %%
+dem_dict = {}
+
+for gmina in names:
+    gmina_gdf = gminy_clip[ gminy_clip['JPT_NAZWA_'] == gmina ]
+    geom = (
+        gmina_gdf
+        .geometry
+        .tolist()
+    )
+
+    with rio.open(dem_path) as src:
+        dem, transform = mask(src, geom, crop=True)
+        dem_dict[gmina] = dem
+
+# %%
+for r in ranges:
+    for gmina, dem in dem_dict.items():
+        count = int(np.count_nonzero((dem > r[0]) & (dem < r[1])))
+
+        key = f"{gmina}_{r[0]}-{r[1]}"
+        range_vals[key] = count
+
+by_interval = {}
+for key, value in range_vals.items():
+    gmina, interval = key.rsplit("_", 1)
+    by_interval.setdefault(interval, []).append((gmina, value))
+
+best_by_interval = {
+    interval: max(candidates, key=lambda item: item[1])
+    for interval, candidates in by_interval.items()
+}
+
+for interval, (gmina, value) in best_by_interval.items():
+    print(f"{interval}: {gmina} ({value})")
